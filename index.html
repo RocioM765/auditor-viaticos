@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auditor Lógico de Viáticos</title>
+<style>
+  :root{
+    --ink:#161f2b;
+    --ink-soft:#3a4656;
+    --paper:#f6f4ee;
+    --paper-line:#d8d3c4;
+    --card:#fffefb;
+    --rule:#c9c2ac;
+    --green:#2f6f4e;
+    --green-bg:#e7f0e9;
+    --red:#a53a2e;
+    --red-bg:#f6e8e5;
+    --amber:#a9761f;
+    --focus:#1c5fae;
+    --radius:2px;
+  }
+
+  *{box-sizing:border-box;}
+
+  html{-webkit-text-size-adjust:100%;}
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      repeating-linear-gradient(180deg, rgba(22,31,43,0.028) 0px, rgba(22,31,43,0.028) 1px, transparent 1px, transparent 34px),
+      var(--paper);
+    color:var(--ink);
+    font-family: Georgia, "Times New Roman", "Iowan Old Style", serif;
+    line-height:1.5;
+  }
+
+  .sans{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .mono{ font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+
+  a{ color:inherit; }
+
+  /* -------- Letterhead -------- */
+  header.letterhead{
+    border-bottom: 3px solid var(--ink);
+    background: var(--card);
+  }
+  .letterhead-inner{
+    max-width:1040px;
+    margin:0 auto;
+    padding: clamp(18px,4vw,30px) clamp(16px,4vw,28px) clamp(14px,3vw,20px);
+    display:flex;
+    align-items:center;
+    gap:16px;
+  }
+  .seal{
+    flex:0 0 auto;
+    width:52px; height:52px;
+  }
+  .letterhead-text h1{
+    margin:0;
+    font-size: clamp(1.15rem, 3vw, 1.55rem);
+    letter-spacing:0.02em;
+    font-weight:700;
+  }
+  .letterhead-text p{
+    margin:4px 0 0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.78rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  .file-meta{
+    margin-left:auto;
+    text-align:right;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    line-height:1.6;
+    display:none;
+  }
+  @media(min-width:640px){ .file-meta{ display:block; } }
+
+  /* -------- Layout -------- */
+  main{
+    max-width:1040px;
+    margin:0 auto;
+    padding: clamp(20px,4vw,36px) clamp(16px,4vw,28px) 0;
+    display:grid;
+    grid-template-columns: 1fr;
+    gap:24px;
+  }
+  @media(min-width:860px){
+    main{ grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items:start; gap:32px; }
+    main .wide{ grid-column: 1 / -1; }
+  }
+
+  .panel{
+    background:var(--card);
+    border:1px solid var(--paper-line);
+    box-shadow: 0 1px 0 var(--paper-line);
+  }
+  .panel-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:8px;
+    padding: 16px 20px;
+    border-bottom:1px solid var(--rule);
+  }
+  .panel-head .num{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.68rem;
+    letter-spacing:0.14em;
+    color:var(--ink-soft);
+  }
+  .panel-head h2{
+    margin:0;
+    font-size:1.02rem;
+    font-weight:700;
+    letter-spacing:0.01em;
+  }
+  .panel-body{ padding: 20px; }
+
+  /* -------- Form -------- */
+  .field{ margin-bottom:20px; }
+  .field:last-of-type{ margin-bottom:0; }
+  .field label{
+    display:block;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.72rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:7px;
+  }
+  .field .hint{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-top:6px;
+  }
+
+  select, input[type="number"], input[type="text"]{
+    width:100%;
+    min-height:44px;
+    font-family:"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size:0.98rem;
+    color:var(--ink);
+    background:transparent;
+    border:none;
+    border-bottom:2px solid var(--ink);
+    padding:9px 2px;
+    border-radius:0;
+    appearance:none;
+    -webkit-appearance:none;
+  }
+  select{
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position: calc(100% - 12px) 16px, calc(100% - 6px) 16px;
+    background-size: 6px 6px, 6px 6px;
+    background-repeat:no-repeat;
+    padding-right:24px;
+  }
+  input::placeholder{ color:#9aa3ad; }
+  select:focus, input:focus{
+    outline:none;
+    border-bottom:2px solid var(--focus);
+    box-shadow: 0 1px 0 0 var(--focus);
+  }
+  select:focus-visible, input:focus-visible{
+    outline: 2px solid var(--focus);
+    outline-offset:3px;
+  }
+
+  .amount-row{ display:flex; align-items:baseline; gap:8px; }
+  .amount-row .prefix{
+    font-family:"SFMono-Regular", Consolas, monospace;
+    font-size:0.98rem;
+    color:var(--ink-soft);
+  }
+
+  .cap-note{
+    display:flex;
+    justify-content:space-between;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-top:8px;
+    padding-top:8px;
+    border-top:1px dashed var(--rule);
+  }
+  .cap-note strong{ color:var(--ink); font-family:"SFMono-Regular",Consolas,monospace; }
+
+  button.validate{
+    margin-top:24px;
+    width:100%;
+    min-height:44px;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    padding:14px 18px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.85rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    font-weight:600;
+    cursor:pointer;
+    transition: background 0.15s ease;
+  }
+  button.validate:hover{ background:#050a10; }
+  button.validate:focus-visible{ outline:2px solid var(--focus); outline-offset:3px; }
+  button.validate:active{ transform: translateY(1px); }
+
+  .error-msg{
+    margin-top:14px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.8rem;
+    color:var(--red);
+    display:none;
+  }
+  .error-msg.show{ display:block; }
+
+  /* -------- Result panel -------- */
+  #resultPanel .panel-body{ min-height:340px; display:flex; flex-direction:column; }
+
+  #resultado-validacion{ display:flex; flex-direction:column; flex:1; }
+
+  .empty-state{
+    margin:auto;
+    text-align:center;
+    padding:20px 10px;
+    color:var(--ink-soft);
+  }
+  .empty-state .mark{
+    width:40px; height:40px; margin:0 auto 14px;
+    border:1.5px dashed var(--rule);
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:"SFMono-Regular",Consolas,monospace;
+    font-size:0.85rem;
+  }
+  .empty-state p{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.82rem;
+    margin:0;
+    max-width:26ch;
+    margin-inline:auto;
+  }
+
+  .verdict-wrap{ display:none; flex-direction:column; gap:18px; }
+  .verdict-wrap.show{ display:flex; }
+
+  .stamp{
+    align-self:flex-start;
+    display:inline-flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:2px;
+    border:3px solid var(--green);
+    color:var(--green);
+    padding:10px 16px;
+    transform: rotate(-3deg);
+    position:relative;
+  }
+  .stamp::before{
+    content:"";
+    position:absolute; inset:4px;
+    border:1px solid var(--green);
+    pointer-events:none;
+  }
+  .stamp.rejected{ border-color:var(--red); color:var(--red); }
+  .stamp.rejected::before{ border-color:var(--red); }
+  .stamp .stamp-title{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-weight:800;
+    font-size:1.15rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:2px 4px;
+  }
+  .stamp .stamp-sub{
+    font-family:"SFMono-Regular",Consolas,monospace;
+    font-size:0.66rem;
+    letter-spacing:0.1em;
+    padding:0 4px 2px;
+  }
+
+  .verdict-detail{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.88rem;
+    color:var(--ink);
+    border-top:1px dashed var(--rule);
+    padding-top:14px;
+  }
+  .verdict-detail .row{
+    display:flex; justify-content:space-between; gap:12px;
+    padding:5px 0;
+    font-family:"SFMono-Regular",Consolas,monospace;
+    font-size:0.85rem;
+  }
+  .verdict-detail .row span:first-child{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink-soft);
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    align-self:center;
+  }
+  .verdict-detail .row.total span:last-child{ font-weight:700; }
+  .verdict-detail .row.over span:last-child{ color:var(--red); font-weight:700; }
+
+  .report-box{
+    background:var(--paper);
+    border:1px solid var(--paper-line);
+    padding:14px 16px;
+    font-family:"SFMono-Regular",Consolas,monospace;
+    font-size:0.78rem;
+    line-height:1.65;
+    white-space:pre-wrap;
+    word-break:break-word;
+    color:var(--ink);
+  }
+
+  .copy-btn{
+    align-self:flex-start;
+    min-height:44px;
+    background:transparent;
+    border:1.5px solid var(--ink);
+    color:var(--ink);
+    padding:9px 16px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.72rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .copy-btn:hover{ background:var(--ink); color:var(--paper); }
+  .copy-btn:focus-visible{ outline:2px solid var(--focus); outline-offset:3px; }
+  .copy-btn.copied{ background:var(--green); border-color:var(--green); color:#fff; }
+
+  /* -------- Summary / consolidación -------- */
+  .table-wrap{ overflow-x:auto; }
+
+  table#tabla-resumen{
+    width:100%;
+    border-collapse:collapse;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.85rem;
+  }
+  table#tabla-resumen thead th{
+    text-align:left;
+    font-size:0.68rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    padding:8px 10px;
+    border-bottom:1px solid var(--rule);
+    white-space:nowrap;
+  }
+  table#tabla-resumen tbody td{
+    padding:11px 10px;
+    border-bottom:1px solid var(--paper-line);
+    vertical-align:top;
+  }
+  table#tabla-resumen tbody td.mono-cell{
+    font-family:"SFMono-Regular",Consolas,monospace;
+    white-space:nowrap;
+  }
+
+  .badge{
+    display:inline-block;
+    padding:3px 9px;
+    font-size:0.66rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    font-weight:700;
+    border-radius:2px;
+    white-space:nowrap;
+  }
+  .badge.ok{ background:var(--green-bg); color:var(--green); }
+  .badge.bad{ background:var(--red-bg); color:var(--red); }
+
+  .summary-empty{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.82rem;
+    color:var(--ink-soft);
+    padding:18px 4px;
+    text-align:center;
+  }
+
+  .summary-totals{
+    display:none;
+    flex-direction:column;
+    gap:6px;
+    margin-top:16px;
+    padding-top:14px;
+    border-top:1px dashed var(--rule);
+  }
+  .summary-totals .row{
+    display:flex;
+    justify-content:space-between;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.8rem;
+  }
+  .summary-totals .row strong{
+    font-family:"SFMono-Regular",Consolas,monospace;
+    font-size:0.92rem;
+  }
+  .summary-totals .row.approved strong{ color:var(--green); }
+
+  button.copy-all-btn{
+    margin-top:20px;
+    width:100%;
+    min-height:56px;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    padding:16px 18px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.92rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    font-weight:700;
+    cursor:pointer;
+    transition: background 0.15s ease;
+  }
+  button.copy-all-btn:hover:not(:disabled){ background:#050a10; }
+  button.copy-all-btn:focus-visible{ outline:2px solid var(--focus); outline-offset:3px; }
+  button.copy-all-btn:disabled{ background:var(--rule); color:#fff; cursor:not-allowed; }
+  button.copy-all-btn.copied{ background:var(--green); }
+
+  @media (max-width:639px){
+    table#tabla-resumen thead{ display:none; }
+    table#tabla-resumen, table#tabla-resumen tbody, table#tabla-resumen tr, table#tabla-resumen td{ display:block; width:100%; }
+    table#tabla-resumen tr{ border-bottom:2px solid var(--rule); padding:10px 0; }
+    table#tabla-resumen tbody td{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      border-bottom:none;
+      padding:5px 2px;
+    }
+    table#tabla-resumen tbody td::before{
+      content: attr(data-label);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      font-size:0.66rem;
+      letter-spacing:0.08em;
+      text-transform:uppercase;
+      color:var(--ink-soft);
+      flex:0 0 auto;
+    }
+  }
+
+  footer{
+    max-width:1040px;
+    margin:0 auto;
+    padding: 40px clamp(16px,4vw,28px) 40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:0.7rem;
+    color:var(--ink-soft);
+    letter-spacing:0.04em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="letterhead">
+  <div class="letterhead-inner">
+    <svg class="seal" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="26" cy="26" r="24" stroke="#161f2b" stroke-width="2"/>
+      <circle cx="26" cy="26" r="18" stroke="#161f2b" stroke-width="1"/>
+      <path d="M17 27l6 6 12-14" stroke="#161f2b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="letterhead-text">
+      <h1>Auditor Lógico de Viáticos</h1>
+      <p class="sans">Validación automática de gastos corporativos</p>
+    </div>
+    <div class="file-meta mono">
+      Doc. N.º VT-<span id="docNum">0000</span><br>
+      <span id="todayDate">—</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <section class="panel" aria-labelledby="formTitle">
+    <div class="panel-head">
+      <h2 id="formTitle">Registro del gasto</h2>
+      <span class="num sans">01 · captura</span>
+    </div>
+    <div class="panel-body">
+      <form id="form-viaticos" novalidate>
+
+        <div class="field">
+          <label for="input-concepto">Concepto</label>
+          <select id="input-concepto" name="concepto" required>
+            <option value="" disabled selected>Seleccione un concepto</option>
+            <option value="alimentacion">Alimentación</option>
+            <option value="transporte">Transporte</option>
+            <option value="alojamiento">Alojamiento</option>
+            <option value="imprevistos">Imprevistos</option>
+          </select>
+          <div class="cap-note sans" id="capNote">
+            <span>Tope autorizado</span>
+            <strong id="capValue">— seleccione un concepto —</strong>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="input-monto">Monto reportado</label>
+          <div class="amount-row">
+            <span class="prefix">COP $</span>
+            <input type="number" id="input-monto" name="monto" min="1" step="any" inputmode="numeric" placeholder="0" required>
+          </div>
+          <p class="hint">Ingrese el valor total del rubro, sin puntos ni separadores.</p>
+        </div>
+
+        <div class="field">
+          <label for="input-obs">Observaciones</label>
+          <input type="text" id="input-obs" name="obs" maxlength="150" placeholder="Ej. Cena con cliente — Proyecto Aurora" required>
+        </div>
+
+        <p class="error-msg sans" id="formError">Complete el concepto, un monto válido y las observaciones antes de continuar.</p>
+
+        <button type="submit" id="btn-validar" class="validate">Validar Gasto</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel" id="resultPanel" aria-labelledby="resultTitle" aria-live="polite">
+    <div class="panel-head">
+      <h2 id="resultTitle">Resultado de auditoría</h2>
+      <span class="num sans">02 · dictamen</span>
+    </div>
+    <div class="panel-body">
+      <div id="resultado-validacion">
+
+        <div class="empty-state" id="emptyState">
+          <div class="mark mono">?</div>
+          <p class="sans">Aún no se ha evaluado ningún gasto. Complete el formulario y presione «Validar Gasto».</p>
+        </div>
+
+        <div class="verdict-wrap" id="verdictWrap">
+          <div class="stamp" id="stampEl">
+            <span class="stamp-title" id="stampTitle">Aprobado</span>
+            <span class="stamp-sub" id="stampSub">Dentro del tope autorizado</span>
+          </div>
+
+          <div class="verdict-detail">
+            <div class="row"><span>Concepto</span><span id="dConcepto">—</span></div>
+            <div class="row"><span>Monto reportado</span><span id="dMonto">—</span></div>
+            <div class="row"><span>Tope autorizado</span><span id="dTope">—</span></div>
+            <div class="row total" id="dDiffRow"><span>Diferencia</span><span id="dDiff">—</span></div>
+          </div>
+
+          <div class="report-box" id="reportBox"></div>
+
+          <button type="button" class="copy-btn sans" id="copyBtn">Copiar reporte</button>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="panel wide" id="summaryPanel" aria-labelledby="summaryTitle">
+    <div class="panel-head">
+      <h2 id="summaryTitle">Consolidado de gastos validados</h2>
+      <span class="num sans">03 · consolidado</span>
+    </div>
+    <div class="panel-body">
+
+      <div class="table-wrap">
+        <table id="tabla-resumen">
+          <thead>
+            <tr>
+              <th>Concepto</th>
+              <th>Monto</th>
+              <th>Estado</th>
+              <th>Observaciones</th>
+            </tr>
+          </thead>
+          <tbody id="resumenBody"></tbody>
+        </table>
+      </div>
+
+      <p class="summary-empty" id="summaryEmpty">Aún no hay gastos validados para consolidar.</p>
+
+      <div class="summary-totals" id="summaryTotals">
+        <div class="row"><span>Total reportado</span><strong id="totalReportado">$0</strong></div>
+        <div class="row approved"><span>Total aprobado</span><strong id="totalAprobado">$0</strong></div>
+      </div>
+
+      <button type="button" class="copy-all-btn sans" id="btn-copiar-reporte" disabled>Copiar Reporte al Portapapeles</button>
+    </div>
+  </section>
+
+</main>
+
+<footer class="sans">
+  Herramienta de uso interno. Los topes son de referencia y deben confirmarse contra el manual de viáticos vigente.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var CAPS = {
+    alimentacion: { label: "Alimentación", tope: 50000 },
+    transporte:   { label: "Transporte",   tope: 30000 },
+    alojamiento:  { label: "Alojamiento",  tope: 150000 },
+    imprevistos:  { label: "Imprevistos",  tope: 20000 }
+  };
+
+  // Formato con símbolo de moneda, para la interfaz visual
+  var fmt = new Intl.NumberFormat("es-CO", { style:"currency", currency:"COP", maximumFractionDigits:0 });
+  // Formato numérico plano (sin "COP"), para el reporte de texto: se antepone "$" manualmente
+  var numFmt = new Intl.NumberFormat("es-CO", { maximumFractionDigits:0 });
+
+  var registros = []; // consolidado de gastos validados en esta sesión
+
+  var form         = document.getElementById("form-viaticos");
+  var conceptoSel  = document.getElementById("input-concepto");
+  var montoInput   = document.getElementById("input-monto");
+  var obsInput     = document.getElementById("input-obs");
+  var capValueEl   = document.getElementById("capValue");
+  var errorMsg     = document.getElementById("formError");
+
+  var emptyState   = document.getElementById("emptyState");
+  var verdictWrap  = document.getElementById("verdictWrap");
+  var stampEl      = document.getElementById("stampEl");
+  var stampTitle   = document.getElementById("stampTitle");
+  var stampSub     = document.getElementById("stampSub");
+  var dConcepto    = document.getElementById("dConcepto");
+  var dMonto       = document.getElementById("dMonto");
+  var dTope        = document.getElementById("dTope");
+  var dDiff        = document.getElementById("dDiff");
+  var dDiffRow     = document.getElementById("dDiffRow");
+  var reportBox    = document.getElementById("reportBox");
+  var copyBtn      = document.getElementById("copyBtn");
+
+  var resumenBody    = document.getElementById("resumenBody");
+  var summaryEmpty   = document.getElementById("summaryEmpty");
+  var summaryTotals  = document.getElementById("summaryTotals");
+  var totalReportadoEl = document.getElementById("totalReportado");
+  var totalAprobadoEl  = document.getElementById("totalAprobado");
+  var copyAllBtn     = document.getElementById("btn-copiar-reporte");
+
+  // Letterhead meta
+  document.getElementById("docNum").textContent = String(Math.floor(1000 + Math.random()*8999));
+  document.getElementById("todayDate").textContent = new Date().toLocaleDateString("es-CO", { day:"2-digit", month:"long", year:"numeric" });
+
+  conceptoSel.addEventListener("change", function(){
+    var c = CAPS[conceptoSel.value];
+    capValueEl.textContent = c ? fmt.format(c.tope) + " / rubro" : "— seleccione un concepto —";
+  });
+
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+
+    var conceptoKey = conceptoSel.value;
+    var montoVal = parseFloat(montoInput.value);
+    var obsVal = obsInput.value.trim();
+
+    if(!conceptoKey || isNaN(montoVal) || montoVal < 1 || !obsVal){
+      errorMsg.classList.add("show");
+      if(!conceptoKey){ conceptoSel.focus(); }
+      else if(isNaN(montoVal) || montoVal < 1){ montoInput.focus(); }
+      else { obsInput.focus(); }
+      return;
+    }
+    errorMsg.classList.remove("show");
+
+    var cap = CAPS[conceptoKey];
+    var approved = montoVal <= cap.tope;
+    var diff = montoVal - cap.tope;
+
+    // ---- 1. Dictamen individual (sello) ----
+    stampEl.classList.toggle("rejected", !approved);
+    stampTitle.textContent = approved ? "Aprobado" : "Requiere justificación";
+    stampSub.textContent = approved
+      ? "Dentro del tope autorizado"
+      : "Excede tope por " + fmt.format(Math.abs(diff));
+
+    dConcepto.textContent = cap.label;
+    dMonto.textContent = fmt.format(montoVal);
+    dTope.textContent = fmt.format(cap.tope);
+
+    if(approved){
+      dDiffRow.classList.remove("over");
+      dDiff.textContent = "−" + fmt.format(Math.abs(diff)) + " bajo el tope";
+    } else {
+      dDiffRow.classList.add("over");
+      dDiff.textContent = "+" + fmt.format(diff) + " sobre el tope";
+    }
+
+    var lines = [];
+    lines.push("AUDITOR LÓGICO DE VIÁTICOS — REPORTE");
+    lines.push("Fecha: " + new Date().toLocaleDateString("es-CO", { day:"2-digit", month:"2-digit", year:"numeric" }));
+    lines.push("----------------------------------------");
+    lines.push("Concepto: " + cap.label);
+    lines.push("Monto reportado: " + fmt.format(montoVal));
+    lines.push("Tope autorizado: " + fmt.format(cap.tope));
+    lines.push("Resultado: " + (approved ? "APROBADO" : "REQUIERE JUSTIFICACIÓN - EXCEDE TOPE POR " + fmt.format(Math.abs(diff))));
+    lines.push("Diferencia: " + (approved ? "-" : "+") + fmt.format(Math.abs(diff)));
+    lines.push("Observaciones: " + obsVal);
+    reportBox.textContent = lines.join("\n");
+
+    copyBtn.textContent = "Copiar reporte";
+    copyBtn.classList.remove("copied");
+
+    emptyState.style.display = "none";
+    verdictWrap.classList.add("show");
+
+    // ---- 2. Consolidación: se agrega el registro al resumen ----
+    registros.push({
+      concepto: cap.label,
+      monto: montoVal,
+      approved: approved,
+      obs: obsVal
+    });
+    renderResumen();
+
+    // Deja el formulario listo para el siguiente gasto
+    form.reset();
+    capValueEl.textContent = "— seleccione un concepto —";
+    montoInput.focus();
+  });
+
+  copyBtn.addEventListener("click", function(){
+    copyTextToClipboard(reportBox.textContent, function(){
+      copyBtn.textContent = "Reporte copiado ✓";
+      copyBtn.classList.add("copied");
+      setTimeout(function(){
+        copyBtn.textContent = "Copiar reporte";
+        copyBtn.classList.remove("copied");
+      }, 1800);
+    });
+  });
+
+  // -------- Renderizado de la tabla resumen + totales --------
+  function renderResumen(){
+    resumenBody.innerHTML = "";
+
+    registros.forEach(function(r){
+      var tr = document.createElement("tr");
+
+      var tdConcepto = document.createElement("td");
+      tdConcepto.setAttribute("data-label", "Concepto");
+      tdConcepto.textContent = r.concepto;
+
+      var tdMonto = document.createElement("td");
+      tdMonto.setAttribute("data-label", "Monto");
+      tdMonto.className = "mono-cell";
+      tdMonto.textContent = fmt.format(r.monto);
+
+      var tdEstado = document.createElement("td");
+      tdEstado.setAttribute("data-label", "Estado");
+      var badge = document.createElement("span");
+      badge.className = "badge " + (r.approved ? "ok" : "bad");
+      badge.textContent = r.approved ? "Aprobado" : "Requiere justificación";
+      tdEstado.appendChild(badge);
+
+      var tdObs = document.createElement("td");
+      tdObs.setAttribute("data-label", "Obs.");
+      tdObs.textContent = r.obs || "—";
+
+      tr.appendChild(tdConcepto);
+      tr.appendChild(tdMonto);
+      tr.appendChild(tdEstado);
+      tr.appendChild(tdObs);
+      resumenBody.appendChild(tr);
+    });
+
+    var totalReportado = registros.reduce(function(sum, r){ return sum + r.monto; }, 0);
+    var totalAprobado   = registros.reduce(function(sum, r){ return sum + (r.approved ? r.monto : 0); }, 0);
+
+    totalReportadoEl.textContent = fmt.format(totalReportado);
+    totalAprobadoEl.textContent  = fmt.format(totalAprobado);
+
+    var hayRegistros = registros.length > 0;
+    summaryEmpty.style.display  = hayRegistros ? "none" : "block";
+    summaryTotals.style.display = hayRegistros ? "flex" : "none";
+    copyAllBtn.disabled = !hayRegistros;
+  }
+
+  // -------- Botón "Copiar Reporte al Portapapeles" (consolidado) --------
+  copyAllBtn.addEventListener("click", function(){
+    if(registros.length === 0) return;
+
+    var lines = [];
+    lines.push("REPORTE DE VIÁTICOS");
+    lines.push("");
+
+    registros.forEach(function(r){
+      var estado = r.approved ? "APROBADO" : "REQUIERE JUSTIFICACIÓN";
+      var obsTexto = r.obs ? r.obs : "Sin observaciones";
+      lines.push("* " + r.concepto + ": $" + numFmt.format(r.monto) + " - " + estado + " - Obs: " + obsTexto);
+    });
+
+    var totalReportado = registros.reduce(function(sum, r){ return sum + r.monto; }, 0);
+    var totalAprobado   = registros.reduce(function(sum, r){ return sum + (r.approved ? r.monto : 0); }, 0);
+
+    lines.push("");
+    lines.push("TOTAL REPORTADO: $" + numFmt.format(totalReportado));
+    lines.push("TOTAL APROBADO: $" + numFmt.format(totalAprobado));
+
+    var fullText = lines.join("\n");
+
+    copyTextToClipboard(fullText, function(){
+      copyAllBtn.textContent = "Reporte copiado ✓";
+      copyAllBtn.classList.add("copied");
+      setTimeout(function(){
+        copyAllBtn.textContent = "Copiar Reporte al Portapapeles";
+        copyAllBtn.classList.remove("copied");
+      }, 2200);
+    });
+  });
+
+  // -------- Utilidad de copiado al portapapeles con respaldo --------
+  function copyTextToClipboard(text, onDone){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(onDone).catch(function(){ fallbackCopy(text, onDone); });
+    } else {
+      fallbackCopy(text, onDone);
+    }
+  }
+
+  function fallbackCopy(text, cb){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+    cb();
+  }
+
+})();
+</script>
+
+</body>
+</html>
